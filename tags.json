@@ -1,0 +1,21 @@
+{
+  "schema": 1,
+  "id": "spellz",
+  "kind": "effect",
+  "style": "delay",
+  "family": "Delay",
+  "tags": [
+    "bbd",
+    "ping-pong",
+    "ambient",
+    "vibrato",
+    "pedal-style",
+    "circuit-bent"
+  ],
+  "clap": [
+    "audio-effect",
+    "delay",
+    "stereo"
+  ],
+  "vst3": "Fx|Delay"
+}

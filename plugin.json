@@ -1,0 +1,47 @@
+{
+  "name": "Spellz",
+  "manufacturer": "GreasyCratez",
+  "version": "0.1.0",
+  "sdk-version": "1.2",
+  "format": "vst2",
+  "kind": "effect",
+  "uid": "Splz",
+  "numInputs": 2,
+  "numOutputs": 2,
+  "category": "Effect",
+  "shortName": "SPELLZ",
+  "knobs": [
+    {
+      "parameter": 4,
+      "label": "Time"
+    },
+    {
+      "parameter": 2,
+      "label": "Feedbk"
+    },
+    {
+      "parameter": 3,
+      "label": "Mix"
+    }
+  ],
+  "shiftKnobs": [
+    {
+      "parameter": 7,
+      "label": "Color"
+    },
+    {
+      "parameter": 6,
+      "label": "Depth"
+    },
+    {
+      "parameter": 1,
+      "label": "Filter"
+    }
+  ],
+  "file32": "VST/spellz-arm32.so",
+  "file64": "VST/spellz-arm64.so",
+  "description": "Bucket delay with a mind of its own",
+  "author": "GreasyCratez",
+  "url": "https://greasy.wtf",
+  "license": "MIT"
+}
