@@ -39,7 +39,7 @@ class Spellz : public mpc::Plugin
         mpc::PluginInfo i;
         i.name = "Spellz"; i.vendor = "GreasyCratez";
         i.uniqueId = MPC_FOURCC('S', 'p', 'l', 'z');
-        i.version = 1000; i.isInstrument = false;
+        i.version = 1010; i.isInstrument = false;
         i.numInputs = i.numOutputs = 2; i.tailSamples = 44100 * 8;
         return i;
     }
@@ -51,7 +51,9 @@ class Spellz : public mpc::Plugin
     std::atomic<float> quarter{.5f};                               // seconds: what was tapped
     std::atomic<bool> tapped{false};                               // Sync is Free but a tempo was tapped in
     std::atomic<bool> clocked{false};                              // the MPC told us its tempo
-    bool tapDown = false;
+    std::atomic<bool> tapWas{false};                               // the Tap parameter as it was last written
+    std::atomic<int> presses{0};                                   // Tap went down: counted as it is written, a quick tap can be over before the next block
+    bool held = false;                                             // pressed by a finger, not by a loaded project
     int64_t now = 0, tapAt = -1, downAt = 0;
     float taps[4]{};
     int numTaps = 0;
@@ -71,6 +73,7 @@ class Spellz : public mpc::Plugin
         for (int i = 0; i < n; i++) sum += taps[i];
         quarter.store(sum / n, std::memory_order_relaxed);
         if (getInt(pSync) == Free) tapped.store(true, std::memory_order_relaxed);
+        if (getInt(pSync) == Clock) { set(pSync, TapTempo); notifyHostParameterChanged(pSync); }   // tapping takes over from the MPC's tempo; one report per change
     }
 
 public:
@@ -122,9 +125,14 @@ public:
     {
         sr = float(rate > 0 ? rate : 44100);
         engine->prepare(sr);
-        first = true; now = 0; tapAt = -1; tapDown = false; numTaps = 0;
+        first = true; now = 0; tapAt = -1; held = false; numTaps = 0;
     }
-    void reset() override { engine->reset(); first = true; tapDown = false; tapAt = -1; numTaps = 0; }
+    void reset() override { engine->reset(); first = true; held = false; tapAt = -1; numTaps = 0; }
+
+    void parameterChanged(int i, float v) override
+    {
+        if (i == pTap && !tapWas.exchange(v > .5f, std::memory_order_relaxed) && v > .5f) presses.fetch_add(1, std::memory_order_relaxed);
+    }
 
     // A tapped tempo is saved with the project.
     void saveExtraState(std::vector<uint8_t>& out) override
@@ -172,14 +180,15 @@ public:
     {
         const int n = ctx.numFrames;
         if (n <= 0 || ctx.numOutputs < 1 || !ctx.outputs) return;
+        // ---- the Tap switch: down-strokes make the tempo, a long press swells or holds ----
+        const bool long_ = held && float(now - downAt) > .35f * sr;
+        if (presses.exchange(0, std::memory_order_relaxed) > 0 && !first) { downAt = now; held = true; tap(); }
+        const bool pressing = held && float(now - downAt) > .35f * sr && getBool(pTap);
+        if (!getBool(pTap)) { if (long_) { tapAt = -1; numTaps = 0; } held = false; }      // a long press is not part of a tempo
+
         float t[kCount];
         for (int i = 0; i < kCount; i++) t[i] = get(i);
-
-        // ---- the Tap switch: down-strokes make the tempo, a long press swells or holds ----
-        const bool down = t[pTap] > .5f;
-        if (down && !tapDown) { downAt = now; if (!first) tap(); }
-        tapDown = down;
-        const bool holding = t[pLatch] > .5f || (down && float(now - downAt) > .35f * sr);
+        const bool holding = t[pLatch] > .5f || pressing;
 
         int moved = 0;
         if (!first)

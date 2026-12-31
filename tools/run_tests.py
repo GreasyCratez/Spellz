@@ -20,6 +20,6 @@ def one(name):
 
 os.makedirs(os.path.join(PROJ, "build"), exist_ok=True)
 with ThreadPoolExecutor(2) as ex:
-    got = list(ex.map(one, ("engine_test", "click_test")))
+    got = list(ex.map(one, ("engine_test", "click_test", "panel_test")))
 print("\n".join(t for t, _ in got))
 sys.exit(any(c for _, c in got))

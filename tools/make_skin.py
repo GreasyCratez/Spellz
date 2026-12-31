@@ -238,6 +238,13 @@ def no_repeats(definitions, names):
             sys.exit("make_skin: %s name used twice: %s" % (what, ", ".join(twice)))
 
 
+def hold_key(w, remap):
+    """The Tap switch. "Hold" keeps the touch open until the finger lifts, so ResetOnGestureEnd lets go then; with "Instant" on and off come at once."""
+    on, off = ("clear.png", "clear.png") if w["kind"] == "stomp" else (w["on"], w["off"])
+    data = obj(("version", 2), ("onImage", on), ("offImage", off), ("buttonId", 1), ("numButtonsInGroup", 1), ("handleName", "Data"), ("gestureBehaviour", "Hold"))
+    return entry(skin.ident(w), "Button", data, R % tuple(w["box"]), "No", "Hide", "Always", remap=remap)
+
+
 def page_children(ws, extra):
     children = []
     for w in extra:
@@ -246,7 +253,8 @@ def page_children(ws, extra):
     for w in sorted(ws, key=lambda w_: order[w_["kind"]]):
         remap = [("Data", H(w["param"]))]
         if w["param"] == "Tap" and w["kind"] in ("stomp", "button"):      # on while the finger is there
-            remap = [("Data", "ResetOnGestureEnd/" + H("Tap"))]
+            children.append(hold_key(w, [("Data", "ResetOnGestureEnd/" + H("Tap"))]))
+            continue
         if w["kind"] == "legend":
             children.append(entry("%s %d" % (w["param"], w["idx"]), "Button", button_data(w["img"] + "_on.png", w["img"] + "_off.png", w["idx"], w["n"]),
                                   R % (w["x"], w["y"], w["w"], w["h"]), "No", "Hide", "Always", remap=remap))
