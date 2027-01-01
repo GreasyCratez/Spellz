@@ -238,11 +238,19 @@ def no_repeats(definitions, names):
             sys.exit("make_skin: %s name used twice: %s" % (what, ", ".join(twice)))
 
 
-def hold_key(w, remap):
-    """The Tap switch. "Hold" keeps the touch open until the finger lifts, so ResetOnGestureEnd lets go then; with "Instant" on and off come at once."""
-    on, off = ("clear.png", "clear.png") if w["kind"] == "stomp" else (w["on"], w["off"])
-    data = obj(("version", 2), ("onImage", on), ("offImage", off), ("buttonId", 1), ("numButtonsInGroup", 1), ("handleName", "Data"), ("gestureBehaviour", "Hold"))
-    return entry(skin.ident(w), "Button", data, R % tuple(w["box"]), "No", "Hide", "Always", remap=remap)
+def hold_pad(w):
+    """The Tap switch. On a real MPC a Button with ResetOnGestureEnd lets go at once (0.1.1: taps work, a hold does not), and a
+    sprung Slider only wakes up when the finger slides (Jitterz 0.1.2, Live III). An XYPad takes the value where the finger
+    lands. 0 means let go, so the pad is EDGE px larger than the key and its zero end is not under the finger."""
+    EDGE = 8
+    x, y, bw, bh = w["box"]
+    pics = []
+    if w["kind"] != "stomp":
+        img = lambda n: obj(("version", 2), ("imageType", "Regular"), ("colour", "0"), ("image", n))  # noqa: E731
+        pics = [entry(skin.ident(w) + " up", "Image", img(w["off"]), R % (x, y, bw, bh), "No", "Show", "Always")]
+        pics += [entry(skin.ident(w) + word, "Image", img(w["on"]), R % (x, y, bw, bh), "No", "Show", "Always", invalidating=["NonZero/" + H(p)]) for p, word in (("Touch", " touched"), ("Tap", " down"))]
+    data = obj(("version", 1), ("xPositionHandle", "ResetOnGestureEnd/" + H("Touch X")), ("yPositionHandle", "ResetOnGestureEnd/" + H("Touch")), ("image", "clear.png"))
+    return pics + [entry(skin.ident(w), "XYPad", data, R % (x - EDGE, y - EDGE, bw + 2 * EDGE, bh + 2 * EDGE), "No", "Show", "Always")]
 
 
 def page_children(ws, extra):
@@ -253,13 +261,16 @@ def page_children(ws, extra):
     for w in sorted(ws, key=lambda w_: order[w_["kind"]]):
         remap = [("Data", H(w["param"]))]
         if w["param"] == "Tap" and w["kind"] in ("stomp", "button"):      # on while the finger is there
-            children.append(hold_key(w, [("Data", "ResetOnGestureEnd/" + H("Tap"))]))
+            children += hold_pad(w)
             continue
         if w["kind"] == "legend":
             children.append(entry("%s %d" % (w["param"], w["idx"]), "Button", button_data(w["img"] + "_on.png", w["img"] + "_off.png", w["idx"], w["n"]),
                                   R % (w["x"], w["y"], w["w"], w["h"]), "No", "Hide", "Always", remap=remap))
         else:
             children.append(skin.entry_for(w, H, remap))
+            if w["param"] == "Tap" and w["kind"] == "led":                # lit by the finger too
+                lit = obj(("version", 2), ("imageType", "Regular"), ("colour", "0"), ("image", "led_tap_lit.png"))
+                children.append(entry("tap lamp lit", "Image", lit, R % tuple(w["box"]), "No", "Show", "Always", invalidating=["NonZero/" + H("Touch")]))
     return children
 
 
@@ -360,6 +371,8 @@ def main():
         skin.save_parts(CH, ws, save, pointers, FONT_SEMI)
         for w in ex:
             save(w["strip"], w["film"])
+        if "led_tap.png" in assets and "led_tap_lit.png" not in assets:
+            save("led_tap_lit.png", stomp3d.frame(assets["led_tap.png"], 1, 2))
         bg = CH.background()
         bg.convert("RGB").save(os.path.join(a.out, bgname), optimize=True)
         cols = COLUMNS if bgname == "bg_pedal.png" else T.SHIFT

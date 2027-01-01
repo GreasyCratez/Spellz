@@ -45,6 +45,11 @@ int main()
         std::printf("  %s: %.6f left alone, %.6f held\n", mode ? "Hold" : "Swell", got[0], got[1]); check(got[1] > 5 * got[0] && got[1] > 1e-4f, "the key holds the repeats while it is down");
     }
     { Rig q; q.set(pSync, Free); q.set(pTime, 300); q.set(pHold, 1); q.set(pFeedback, 40); q.set(pTap, 1); q.g.reset(); q.play(.4f, true); q.play(8); check(q.loud(1) < 1e-4f, "a project saved with the key down does not hang"); }
+    std::printf("the touch pad: the finger's place is the value\n");
+    for (float at : {.05f, .3f, .95f})
+    { Rig q; q.set(pSync, TapTempo); q.play(.5f); for (int i = 0; i < 4; i++) { q.set(pTouchX, .4f); q.set(pTouch, at); q.play(.05f); q.set(pTouch, at + .03f); q.play(.02f); q.set(pTouchX, 0); q.set(pTouch, 0); q.play(.33f); } check(isMs(q.echo(), 400), "taps count once each, wherever the finger lands"); }
+    { float got[2]; for (int down : {0, 1}) { Rig q; q.set(pSync, Free); q.set(pTime, 300); q.set(pHold, 1); q.set(pFeedback, 40); q.play(.4f, true); if (down) q.set(pTouch, .1f); for (int i = 0; i < 20; i++) { if (down) q.set(pTouch, .1f + .03f * float(i % 5)); q.play(.2f); } got[down] = q.loud(1); }
+      check(got[1] > 5 * got[0] && got[1] > 1e-4f, "a finger low on the key that wanders keeps holding"); }
     std::printf(fails ? "%d FAILED\n" : "all passed\n", fails);
     return fails ? 1 : 0;
 }
